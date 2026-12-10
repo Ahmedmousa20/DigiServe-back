@@ -1,0 +1,64 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <RootNamespace>services</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="CronJobs\ApplicationInboxRequests\New\**" />
+    <EmbeddedResource Remove="CronJobs\ApplicationInboxRequests\New\**" />
+    <None Remove="CronJobs\ApplicationInboxRequests\New\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Authentication\internalAuth\" />
+    <Folder Include="Generic\commandHandler\" />
+    <Folder Include="Modules\Accounts\Companies\Command\Register\" />
+    <Folder Include="Modules\Accounts\Halls\Commands\" />
+    <Folder Include="Modules\Admin\Master\AboutUs\" />
+    <Folder Include="Modules\Admin\Master\Faq\" />
+    <Folder Include="Modules\Admin\Master\PrivacyPolicy\" />
+    <Folder Include="Modules\Lookup\City\" />
+    <Folder Include="Modules\Orders\" />
+    <Folder Include="Modules\services\ApplicantDrafts\Commands\" />
+    <Folder Include="Modules\services\ApplicantDrafts\Queries\" />
+    <Folder Include="Modules\services\Exhbition\Awarenesses\New\Queries\" />
+    <Folder Include="Modules\services\Meetings\Internships\Modification\Events\" />
+    <Folder Include="Modules\services\Meetings\Internships\New\Events\" />
+    <Folder Include="Modules\services\Meetings\Workshops\Modification\Commands\NewFolder\" />
+    <Folder Include="Modules\services\Meetings\Lectures\New\Commands\Update\" />
+    <Folder Include="Modules\services\Meetings\Lectures\New\Commands\SaveDraft\" />
+    <Folder Include="Modules\services\Meetings\Lectures\New\Events\" />
+    <Folder Include="Modules\services\Summits\NewFolder\" />
+    <Folder Include="Modules\services\VisaAttestation\Events\" />
+    <Folder Include="Modules\services\VisaAttestation\Queries\GetWithPaging\" />
+    <Folder Include="Modules\services\VisaAttestation\Validators\" />
+    <Folder Include="Modules\Setting\PageSetting\" />
+    <Folder Include="Modules\Setting\SettingLinks\" />
+    <Folder Include="Validation\Services\Meetings\Workshops\" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AspNetCoreRateLimit" Version="5.0.0" />
+    <PackageReference Include="AutoMapper" Version="14.0.0" />
+    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+    <PackageReference Include="DinkToPdfIncludesDependencies" Version="1.0.8" />
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.3.0" />
+    <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
+    <PackageReference Include="IntelliTect.AspNetCore.SignalR.SqlServer" Version="1.2.0" />
+    <PackageReference Include="MailKit" Version="4.11.0" />
+    <PackageReference Include="MediatR" Version="13.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.Negotiate" Version="9.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR" Version="1.2.9" />
+    <PackageReference Include="MimeKit" Version="4.11.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="QRCoder" Version="1.8.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.7.0" />
+    <PackageReference Include="System.Linq.Dynamic.Core" Version="1.6.6" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\eservice.core\eservice.core.csproj" />
+    <ProjectReference Include="..\eservice.flowable\eservice.flowable.csproj" />
+    <ProjectReference Include="..\eservice.infrastructure\eservice.infrastructure.csproj" />
+    <ProjectReference Include="..\eservice.integration\eservice.integration.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,3 @@
+namespace services.Modules.services.ApplicationInboxRequests.Queries.GetByRequestNumber;
+
+public sealed record GetApplicationInboxRequestByRequestNumberQuery(string RequestNumber);

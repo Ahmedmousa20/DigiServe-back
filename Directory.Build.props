@@ -1,0 +1,46 @@
+<Project>
+  <PropertyGroup>
+    <!-- Analyzer & language baseline -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+
+    <!-- Line endings & deterministic builds (nice defaults) -->
+    <ContinuousIntegrationBuild Condition="'$(CI)'=='true'">true</ContinuousIntegrationBuild>
+    <Deterministic>true</Deterministic>
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
+
+    <!-- Let VS skip projects whose inputs are unchanged instead of re-walking them. -->
+    <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
+  </PropertyGroup>
+
+  <!--
+    Build-time code-style enforcement is CI-only.
+
+    Reason: `dotnet_analyzer_diagnostic.severity = warning` in .editorconfig turns on the
+    full Roslyn IDE analyzer suite, and it runs over every compiled file. 96.6% of this
+    solution's C# is generated EF migration snapshots (4.75M of 4.93M lines; 331
+    *.Designer.cs at ~26k lines each), so the style pass costs roughly 2 minutes per
+    clean build while reporting nothing actionable: generated files are tagged
+    `auto-generated` and their diagnostics are suppressed anyway.
+
+    Measured on a clean solution build: 4m34s becomes 2m46s with this off.
+
+    CI still enforces the full rule set (GitHub Actions sets CI=true), so nothing is
+    weakened on the PR path. It is only skipped on developer machines.
+  -->
+  <PropertyGroup Condition="'$(CI)'=='true'">
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!--
+    XML documentation files exist only to produce CS1591 and friends, and .editorconfig
+    already downgrades all of those to `suggestion`. Nothing consumes the generated XML
+    (there is no Swashbuckle IncludeXmlComments call anywhere), so emitting it for 490
+    entities is pure build cost of about 25s. Kept on in CI so the doc diagnostics stay
+    available there.
+  -->
+  <PropertyGroup Condition="'$(CI)'=='true'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

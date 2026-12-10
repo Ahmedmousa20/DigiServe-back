@@ -1,0 +1,67 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+# Mirrors two CI jobs so you find out now instead of on the pull request:
+#   - "secret scan"
+#   - "dotnet format (changed files only)"
+# Emergency escape hatch: git commit --no-verify
+#
+# POSIX sh on purpose: this runs under Git for Windows' bundled sh as well as on
+# Linux and macOS. Husky re-executes it with `sh -e`, so every command that is allowed
+# to "fail" (a grep that matches nothing) needs an explicit `|| true`.
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+# ---- 1. Refuse key and certificate material ---------------------------------------
+secrets=$(printf '%s\n' "$staged" | grep -Ei '\.(pem|pfx|key|cer|p12|jks)$|(^|/)\.env$' || true)
+if [ -n "$secrets" ]; then
+  echo "pre-commit: refusing to commit key or certificate material:"
+  printf '%s\n' "$secrets" | sed 's/^/  /'
+  echo
+  echo "Load these from an environment variable or a mounted secret instead."
+  echo "See docs/architecture/ci-and-secrets.md."
+  exit 1
+fi
+
+# ---- 2. Format the staged C# files -------------------------------------------------
+cs=$(printf '%s\n' "$staged" | grep -E '\.cs$' || true)
+if [ -n "$cs" ]; then
+  # Build the argument list one --include at a time, splitting on newline only: some
+  # paths in this repo contain spaces, e.g.
+  # "eservice.application/Templates/AccountsTemplates/AccountTemplateFactory .cs"
+  set --
+  oldifs=$IFS
+  IFS='
+'
+  for f in $cs; do
+    set -- "$@" --include "$f"
+  done
+  IFS=$oldifs
+
+  count=$(printf '%s\n' "$cs" | wc -l | tr -d ' ')
+  echo "pre-commit: formatting $count staged C# file(s)..."
+
+  # `format whitespace`, not plain `format`: the style phase applies the IDE0130
+  # namespace-to-folder fix, which relocates documents and aborts the whole run with
+  # "Changing document properties is not supported". See .editorconfig.
+  if ! dotnet format whitespace eservice-backend.sln --no-restore "$@"; then
+    echo "pre-commit: dotnet format failed. Commit aborted."
+    exit 1
+  fi
+
+  # dotnet format rewrites in place, so re-stage whatever it touched.
+  oldifs=$IFS
+  IFS='
+'
+  for f in $cs; do
+    if [ -f "$f" ]; then
+      git add -- "$f"
+    fi
+  done
+  IFS=$oldifs
+fi
+
+exit 0

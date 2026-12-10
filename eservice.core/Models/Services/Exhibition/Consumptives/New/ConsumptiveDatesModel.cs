@@ -1,0 +1,26 @@
+using Core.Entities;
+
+namespace core.Models.Services.Exhibition.Consumptives.New;
+
+public class ConsumptiveDatesModel : TransactionEntityBaseWithoutReleations
+{
+    /// <summary>
+    ///  تاريخ البداية - ميلادي
+    /// </summary>
+    public DateTime IssueDateGregorian { get; set; }
+
+    /// <summary>
+    ///  تاريخ النهاية - ميلادي
+    /// </summary>
+    public DateTime DueDateGregorian { get; set; }
+
+    /// <summary>
+    ///  تاريخ البداية - هجري
+    /// </summary>
+    public string IssueDateHijri { get; set; }
+
+    /// <summary>
+    ///  تاريخ النهاية - هجري
+    /// </summary>
+    public string DueDateHijri { get; set; }
+}

@@ -1,0 +1,5 @@
+using core.Models.Services;
+
+namespace services.Modules.services.ApplicationInboxRequests.Events.RequestReturnedForCivilDefenseReAttached;
+
+public sealed record ApplicationInboxRequestReturnedForReAttachCivilDefenseModel() : ApplicantionInboxRequestEventModel;

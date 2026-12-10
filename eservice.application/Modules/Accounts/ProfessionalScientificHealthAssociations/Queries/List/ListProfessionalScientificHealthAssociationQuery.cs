@@ -1,0 +1,10 @@
+using Core.FilterParamsModels;
+using core.Models.Accounts.ProfessionalScientificHealthAssociations.ReadModels;
+using MediatR;
+
+namespace services.Modules.Accounts.ProfessionalScientificHealthAssociations.Queries.PaginateProfessionalScientificHealthAssociations;
+
+public sealed record ListProfessionalScientificHealthAssociationsQuery(
+    PagingAndSortingParams PagingAndSortingParams,
+    BaseFilterParams ProfessionalScientificHealthAssociationFilterParams
+) : IRequest<IEnumerable<ListProfessionalScientificHealthAssociationsModel>>;

@@ -1,0 +1,290 @@
+
+# Top-level EditorConfig
+root = true
+
+###############################################################################
+# GLOBAL (applies to all files)
+###############################################################################
+[*]
+# charset: deliberately unset. 728 of 3,158 .cs files carry a UTF-8 BOM, 498 of them
+# EF Core generated migrations -- and EF keeps writing the BOM. Enforcing a charset
+# here makes "dotnet format" report CHARSET on every new migration.
+# end_of_line: deliberately unset. .gitattributes uses "* text=auto", so Windows
+# working copies are CRLF and Linux/CI checkouts are LF. Pinning a value here makes
+# "dotnet format" report ENDOFLINE on every existing file. Git owns line endings.
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Show a ruler in IDEs; not enforced but helps readability
+max_line_length = 120
+dotnet_style_operator_placement_when_wrapping = beginning_of_line
+tab_width = 4
+indent_size = 4
+dotnet_style_coalesce_expression = true:suggestion
+dotnet_style_null_propagation = true:suggestion
+dotnet_style_prefer_is_null_check_over_reference_equality_method = true:suggestion
+dotnet_style_prefer_auto_properties = true:suggestion
+dotnet_style_object_initializer = true:suggestion
+dotnet_style_collection_initializer = true:suggestion
+dotnet_style_prefer_simplified_boolean_expressions = true:suggestion
+dotnet_style_prefer_conditional_expression_over_assignment = true:silent
+dotnet_style_prefer_conditional_expression_over_return = true:silent
+dotnet_style_explicit_tuple_names = true:suggestion
+dotnet_style_prefer_inferred_tuple_names = true:suggestion
+dotnet_style_prefer_inferred_anonymous_type_member_names = true:suggestion
+dotnet_style_prefer_compound_assignment = true:suggestion
+dotnet_style_prefer_simplified_interpolation = true:suggestion
+dotnet_style_prefer_collection_expression = when_types_loosely_match:suggestion
+dotnet_style_namespace_match_folder = true:suggestion
+
+###############################################################################
+# C# CODE STYLE & ANALYZERS
+###############################################################################
+[*.cs]
+indent_style = space
+indent_size = 4
+
+# Enable Roslyn code style diagnostics during build
+dotnet_analyzer_diagnostic.severity = warning
+
+# Treat specific diagnostics as errors (fail the build)
+dotnet_diagnostic.IDE0005.severity = error   # Remove unnecessary usings
+dotnet_diagnostic.IDE0065.severity = error   # Misplaced using directives
+# Public API XML docs as suggestions (won't fail build)
+dotnet_diagnostic.CS1591.severity = suggestion   # Missing XML comment for public type/member
+dotnet_diagnostic.CS1573.severity = suggestion   # Param has no matching <param>
+dotnet_diagnostic.CS1712.severity = suggestion   # Type param has no matching <typeparam>
+dotnet_diagnostic.CS1572.severity = suggestion   # Mismatched param/typeparam names in XML
+
+dotnet_diagnostic.IDE0044.severity = warning # Make field readonly
+dotnet_diagnostic.IDE0060.severity = warning # Unused parameter
+dotnet_diagnostic.IDE0051.severity = suggestion # Unused private member (can be noisy)
+dotnet_diagnostic.IDE0028.severity = suggestion # Collection initializer
+dotnet_diagnostic.IDE0058.severity = suggestion # Expression value is never used
+dotnet_diagnostic.IDE0090.severity = suggestion # 'new(...)' target-typed
+
+# Language features/modern style
+# 'var' preferences (IDE0007 / IDE0008)
+# Use 'var' for built-in types (int, string, etc.)
+csharp_style_var_for_built_in_types = true:suggestion
+
+# Use 'var' when the type is apparent from the right-hand side (new Foo(), LINQ, await, etc.)
+csharp_style_var_when_type_is_apparent = true:warning
+
+# Use explicit type when the type is NOT apparent
+csharp_style_var_elsewhere = false:warning
+
+
+csharp_style_expression_bodied_methods = when_on_single_line:suggestion
+csharp_style_expression_bodied_properties = true:suggestion
+csharp_style_expression_bodied_accessors = true:suggestion
+csharp_style_prefer_pattern_matching = true:suggestion
+csharp_style_deconstructed_variable_declaration = true:suggestion
+csharp_style_pattern_local_over_anonymous_function = true:suggestion
+csharp_style_unused_value_expression_statement_preference = discard_variable:suggestion
+csharp_style_namespace_declarations = file_scoped:error           # ✅ File-scoped namespaces
+csharp_style_prefer_primary_constructors = true:suggestion
+
+# Nullability & modern API usage
+dotnet_style_null_propagation = true:suggestion
+dotnet_style_coalesce_expression = true:suggestion
+dotnet_style_prefer_is_null_check_over_reference_equality_method = true:suggestion
+dotnet_style_prefer_auto_properties = true:suggestion
+
+# Using directives
+dotnet_sort_system_directives_first = true:suggestion
+csharp_using_directive_placement = outside_namespace:error        # ✅ Usings outside namespace
+
+# Qualification & modifiers
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_style_qualification_for_event = false:suggestion
+dotnet_style_require_accessibility_modifiers = always:suggestion
+
+# Newlines and braces
+csharp_new_line_before_open_brace = all
+csharp_new_line_between_query_expression_clauses = true
+
+###############################################################################
+# NAMING RULES
+###############################################################################
+# Private/protected fields → _camelCase
+dotnet_naming_rule.private_fields_should_be__camel.severity = warning
+dotnet_naming_rule.private_fields_should_be__camel.symbols  = private_fields
+dotnet_naming_rule.private_fields_should_be__camel.style = underscore_camel_case
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, protected, internal, protected_internal, private_protected
+dotnet_naming_symbols.private_fields.required_modifiers =
+
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_style.underscore_camel_case.word_separator =
+
+# Interfaces → PascalCase with 'I' prefix
+dotnet_naming_rule.interfaces_should_start_with_i.severity = warning
+dotnet_naming_rule.interfaces_should_start_with_I.symbols  = interfaces
+dotnet_naming_rule.interfaces_should_start_with_i.style = pascal_with_I_prefix
+
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.interfaces.applicable_accessibilities = *
+dotnet_naming_symbols.interfaces.required_modifiers =
+
+dotnet_naming_style.pascal_with_I_prefix.capitalization = pascal_case
+dotnet_naming_style.pascal_with_I_prefix.required_prefix = I
+
+# Types (classes/records/structs/enums) → PascalCase
+dotnet_naming_rule.types_should_be_pascal.severity = warning
+dotnet_naming_rule.types_should_be_pascal.symbols  = types
+dotnet_naming_rule.types_should_be_pascal.style = pascal
+
+dotnet_naming_symbols.types.applicable_kinds = class, struct, record, enum, delegate
+dotnet_naming_symbols.types.applicable_accessibilities = *
+dotnet_naming_symbols.types.required_modifiers =
+
+dotnet_naming_style.pascal.capitalization = pascal_case
+
+# Methods → PascalCase (prod code)
+dotnet_naming_rule.methods_should_be_pascal.severity = warning
+dotnet_naming_rule.methods_should_be_pascal.symbols  = methods
+dotnet_naming_rule.methods_should_be_pascal.style = pascal
+
+dotnet_naming_symbols.methods.applicable_kinds = method
+dotnet_naming_symbols.methods.applicable_accessibilities = *
+dotnet_naming_symbols.methods.required_modifiers =
+
+# Local variables & parameters → camelCase
+dotnet_naming_rule.locals_and_parameters_should_be_camel.severity = suggestion
+dotnet_naming_rule.locals_and_parameters_should_be_camel.symbols  = locals_and_parameters
+dotnet_naming_rule.locals_and_parameters_should_be_camel.style = camel
+
+dotnet_naming_symbols.locals_and_parameters.applicable_kinds = local, parameter
+dotnet_naming_symbols.locals_and_parameters.applicable_accessibilities = *
+dotnet_naming_symbols.locals_and_parameters.required_modifiers =
+
+dotnet_naming_style.camel.capitalization = camel_case
+
+# Constants → PascalCase (common .NET convention)
+dotnet_naming_rule.constants_should_be_pascal.severity = suggestion
+dotnet_naming_rule.constants_should_be_pascal.symbols  = constants
+dotnet_naming_rule.constants_should_be_pascal.style = pascal
+
+dotnet_naming_symbols.constants.applicable_kinds = field, local
+dotnet_naming_symbols.constants.applicable_accessibilities = *
+dotnet_naming_symbols.constants.required_modifiers = const
+
+# Async methods → must end with 'Async'
+dotnet_naming_rule.async_methods_should_end_with_async.severity = none
+dotnet_naming_rule.async_methods_should_end_with_async.symbols  = async_methods
+dotnet_naming_rule.async_methods_should_end_with_async.style = end_with_async
+
+dotnet_naming_symbols.async_methods.applicable_kinds = method
+dotnet_naming_symbols.async_methods.applicable_accessibilities = *
+dotnet_naming_symbols.async_methods.required_modifiers =
+
+# We can’t detect 'async' keyword in naming rules, but IDE enforces by usage patterns.
+dotnet_naming_style.end_with_async.capitalization = pascal_case
+dotnet_naming_style.end_with_async.required_suffix = Async
+
+# Enums → singular PascalCase names for types; members → PascalCase
+dotnet_naming_rule.enum_members_should_be_pascal.severity = suggestion
+dotnet_naming_rule.enum_members_should_be_pascal.symbols  = enum_members
+dotnet_naming_rule.enum_members_should_be_pascal.style = pascal
+dotnet_naming_symbols.enum_members.applicable_kinds = enum_member
+dotnet_naming_symbols.enum_members.applicable_accessibilities = *
+csharp_indent_labels = one_less_than_current
+csharp_prefer_simple_using_statement = true:suggestion
+csharp_prefer_braces = when_multiline:silent
+csharp_style_prefer_method_group_conversion = true:silent
+csharp_style_prefer_top_level_statements = true:silent
+csharp_prefer_system_threading_lock = true:suggestion
+csharp_style_expression_bodied_constructors = false:silent
+csharp_style_expression_bodied_operators = false:silent
+csharp_style_expression_bodied_indexers = true:silent
+csharp_style_expression_bodied_lambdas = true:silent
+csharp_style_expression_bodied_local_functions = false:silent
+csharp_style_throw_expression = true:suggestion
+csharp_style_prefer_null_check_over_type_check = true:suggestion
+csharp_prefer_simple_default_expression = true:suggestion
+csharp_style_prefer_local_over_anonymous_function = true:suggestion
+csharp_style_prefer_index_operator = true:suggestion
+csharp_style_prefer_range_operator = true:suggestion
+csharp_style_implicit_object_creation_when_type_is_apparent = true:suggestion
+csharp_style_prefer_tuple_swap = true:suggestion
+csharp_style_prefer_unbound_generic_type_in_nameof = true:suggestion
+csharp_style_prefer_utf8_string_literals = true:suggestion
+
+###############################################################################
+# TEST PROJECT OVERRIDES (allow method names with underscores)
+###############################################################################
+# Adjust pattern to your solution layout (e.g., tests/** or **/*.Tests/**)
+[*.{Tests,tests}/*.cs]
+# Underscore-separated test names are the convention in xUnit and read as sentences.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_naming_rule.test_methods_can_have_underscores.severity = silent
+dotnet_naming_rule.test_methods_can_have_underscores.symbols  = methods
+dotnet_naming_rule.test_methods_can_have_underscores.style    = pascal_allow_underscores
+
+dotnet_naming_style.pascal_allow_underscores.capitalization = pascal_case
+dotnet_naming_style.pascal_allow_underscores.word_separator = _
+
+###############################################################################
+# FILE HEADER (optional)
+###############################################################################
+# file_header_template = Copyright (c) {year} Pillars. All rights reserved.
+
+###############################################################################
+# QUALITY RATCHET  (added by chore/ci-foundation)
+###############################################################################
+# Baseline on 2026-09-30: `dotnet build -c Release` produces 14,116 warnings, so
+# TreatWarningsAsErrors is not usable here -- it would leave the build permanently red
+# and the team would learn to bypass CI. Instead, diagnostics graduate to `error` a few
+# at a time, and only once their current count is already zero.
+#
+# To verify a candidate before promoting it:
+#   dotnet build eservice-backend.sln -c Release 2>&1 | grep -c "warning CS8602"
+#
+# The largest contributors today, for whoever picks up the next batch:
+#   IDE0008  6386  use explicit type instead of 'var'
+#                  NOTE: this is 45% of all warnings and comes from
+#                  `csharp_style_var_elsewhere = false` above, which disagrees with how
+#                  most of this codebase is actually written. Decide as a team whether
+#                  to change the preference or fix the code -- until then the warning
+#                  count is not a useful signal.
+#   CS8618   3606  non-nullable field/property is uninitialised
+#   CS8602   2502  dereference of a possibly-null reference
+#   IDE1006  1854  naming rule violation
+#   CS8629   1242  nullable value type may be null
+#   IDE0055  1058  formatting (`dotnet format whitespace` fixes these)
+#
+# After this branch: 14,144 warnings. The rise is CA2100 (18) and CA5394 (18), two
+# security rules enabled below that were previously not running at all.
+
+[*.cs]
+
+# --- Promoted to error ------------------------------------------------------------
+# Compiler diagnostics, always enabled, and confirmed at zero occurrences in the
+# 2026-09-30 baseline build. These two are pure bug classes with no stylistic content.
+dotnet_diagnostic.CS4014.severity = error   # Un-awaited async call (fire-and-forget bug)
+dotnet_diagnostic.CS8073.severity = error   # Value type compared to null: always true/false
+
+# --- Newly ENABLED as warnings: security rules that are off by default -------------
+# These four are not part of the default analyzer set, so the baseline count of zero
+# only meant "not running". Switching them on surfaces pre-existing findings, so they
+# start at `warning`: visible and countable, but not blocking. Promote each to `error`
+# once its count reaches zero. See docs/architecture/ci-and-secrets.md for the
+# outstanding items.
+dotnet_diagnostic.CA2100.severity = warning  # SQL built from unvalidated input
+dotnet_diagnostic.CA5350.severity = warning  # Weak crypto (SHA1, RIPEMD)
+dotnet_diagnostic.CA5351.severity = warning  # Broken crypto (MD5, DES)
+dotnet_diagnostic.CA5394.severity = warning  # Insecure randomness where crypto is required
+
+# --- Silenced: the rule contradicts a deliberate convention ------------------------
+# Namespaces intentionally do not follow folders here (`core.Models` lives in
+# eservice.core/, and the misspelled folder names are load-bearing). Beyond the noise,
+# the IDE0130 code fix tries to relocate documents, which makes the style phase of
+# `dotnet format` abort with "Changing document properties is not supported" for the
+# entire solution -- which is why CI and the pre-commit hook run
+# `dotnet format whitespace` rather than plain `dotnet format`.
+dotnet_diagnostic.IDE0130.severity = none

@@ -1,0 +1,5 @@
+using core.Models.Services;
+
+namespace services.Modules.services.ApplicationInboxRequests.Events.RequestPendingForInvoicePayment;
+
+public sealed record ApplicationInboxRequestPendingForInvoicePaymentModel : ApplicantionInboxRequestEventModel;

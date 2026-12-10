@@ -1,0 +1,77 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.1.11312.151 d18.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eservice.Webapi", "eservice.api\eservice.Webapi.csproj", "{39C9AF3D-B28F-4B67-B70F-3630058C0642}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eservice.core", "eservice.core\eservice.core.csproj", "{B53AF7E3-E2F2-41D0-965A-FDDE49671BFF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eservice.infrastructure", "eservice.infrastructure\eservice.infrastructure.csproj", "{F7A0B6F3-87D4-4E03-A5AB-A19499B6977E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eservice.application", "eservice.application\eservice.application.csproj", "{D100774F-29DD-4EE4-A810-3ABA1E455AAD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eservice.flowable", "eservice.flowable\eservice.flowable.csproj", "{81908DD1-1881-476D-B935-A3DEEA00FF47}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eservice.integration", "eservice.integration\eservice.integration.csproj", "{E1363C4A-4832-49D7-84D5-BD16557BD57D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{8EC462FD-D22E-90A8-E5CE-7E832BA40C5D}"
+	ProjectSection(SolutionItems) = preProject
+		.editorconfig = .editorconfig
+	EndProjectSection
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eservice.cronjobs", "eservice.cronjobs\eservice.cronjobs.csproj", "{B9C75E4D-05B8-428D-B038-71F2B01F6A29}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eservice.tests", "eservice.tests\eservice.tests.csproj", "{F8697AAB-77AA-422F-A0DA-A863D84F0515}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eservice.migrations", "eservice.migrations\eservice.migrations.csproj", "{0C06FC2E-B77D-4ABA-9150-2C944FD39EE3}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{39C9AF3D-B28F-4B67-B70F-3630058C0642}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{39C9AF3D-B28F-4B67-B70F-3630058C0642}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{39C9AF3D-B28F-4B67-B70F-3630058C0642}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{39C9AF3D-B28F-4B67-B70F-3630058C0642}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B53AF7E3-E2F2-41D0-965A-FDDE49671BFF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B53AF7E3-E2F2-41D0-965A-FDDE49671BFF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B53AF7E3-E2F2-41D0-965A-FDDE49671BFF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B53AF7E3-E2F2-41D0-965A-FDDE49671BFF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F7A0B6F3-87D4-4E03-A5AB-A19499B6977E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F7A0B6F3-87D4-4E03-A5AB-A19499B6977E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F7A0B6F3-87D4-4E03-A5AB-A19499B6977E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F7A0B6F3-87D4-4E03-A5AB-A19499B6977E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D100774F-29DD-4EE4-A810-3ABA1E455AAD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D100774F-29DD-4EE4-A810-3ABA1E455AAD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D100774F-29DD-4EE4-A810-3ABA1E455AAD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D100774F-29DD-4EE4-A810-3ABA1E455AAD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{81908DD1-1881-476D-B935-A3DEEA00FF47}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{81908DD1-1881-476D-B935-A3DEEA00FF47}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{81908DD1-1881-476D-B935-A3DEEA00FF47}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{81908DD1-1881-476D-B935-A3DEEA00FF47}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E1363C4A-4832-49D7-84D5-BD16557BD57D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E1363C4A-4832-49D7-84D5-BD16557BD57D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E1363C4A-4832-49D7-84D5-BD16557BD57D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E1363C4A-4832-49D7-84D5-BD16557BD57D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B9C75E4D-05B8-428D-B038-71F2B01F6A29}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B9C75E4D-05B8-428D-B038-71F2B01F6A29}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B9C75E4D-05B8-428D-B038-71F2B01F6A29}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B9C75E4D-05B8-428D-B038-71F2B01F6A29}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F8697AAB-77AA-422F-A0DA-A863D84F0515}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F8697AAB-77AA-422F-A0DA-A863D84F0515}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F8697AAB-77AA-422F-A0DA-A863D84F0515}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F8697AAB-77AA-422F-A0DA-A863D84F0515}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0C06FC2E-B77D-4ABA-9150-2C944FD39EE3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0C06FC2E-B77D-4ABA-9150-2C944FD39EE3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0C06FC2E-B77D-4ABA-9150-2C944FD39EE3}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {A79DEA54-9B84-4765-B441-7C31B8ED764F}
+	EndGlobalSection
+EndGlobal

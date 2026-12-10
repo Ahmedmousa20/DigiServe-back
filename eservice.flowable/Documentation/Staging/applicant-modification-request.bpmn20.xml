@@ -1,0 +1,1766 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions
+    xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:flowable="http://flowable.org/bpmn"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    targetNamespace="http://example.com/request-swimlanes"
+>
+    <!-- ========================================================= -->
+    <!-- MESSAGES                                                  -->
+    <!-- ========================================================= -->
+    <message id="CitizenUpdated" name="CitizenUpdated" />
+    <message id="PaymentCompleted" name="PaymentCompleted" />
+    <process
+        id="applicant_modification_request_workflow"
+        name="Full Applicant Process Request Workflow"
+        isExecutable="true"
+    >
+        <!-- ========================================================= -->
+        <!-- LANES                                                     -->
+        <!-- ========================================================= -->
+        <laneSet id="mainLanes">
+            <lane id="lane_citizen" name="المواطن">
+                <flowNodeRef>startRequest</flowNodeRef>
+                <flowNodeRef>citizenUpdateWait</flowNodeRef>
+                <flowNodeRef>paymentCompletedEvent</flowNodeRef>
+            </lane>
+            <lane id="lane_employee" name="License Employee">
+                <flowNodeRef>employeeReviewTask</flowNodeRef>
+            </lane>
+            <lane id="lane_license_mgr" name="License Manager">
+                <flowNodeRef>licenseManagerReviewTask</flowNodeRef>
+            </lane>
+            <lane id="lane_general_mgr" name="General Manager">
+                <flowNodeRef>generalManagerReviewTask</flowNodeRef>
+            </lane>
+            <lane id="lane_system" name="System">
+                <flowNodeRef>employeeApproveWebhook</flowNodeRef>
+                <flowNodeRef>employeeRejectWebhook</flowNodeRef>
+                <flowNodeRef>employeeReturnWebhook</flowNodeRef>
+                <flowNodeRef>managerApproveWebhook</flowNodeRef>
+                <flowNodeRef>managerRejectWebhook</flowNodeRef>
+                <flowNodeRef>managerReturnWebhook</flowNodeRef>
+                <flowNodeRef>generalApproveWebhook</flowNodeRef>
+                <flowNodeRef>generalRejectWebhook</flowNodeRef>
+                <flowNodeRef>generalReturnWebhook</flowNodeRef>
+                <!-- Pick notify + route -->
+                <flowNodeRef>employeePickWebhook</flowNodeRef>
+                <flowNodeRef>gw_employee_pick_route</flowNodeRef>
+                <flowNodeRef>managerPickWebhook</flowNodeRef>
+                <flowNodeRef>gw_manager_pick_route</flowNodeRef>
+                <flowNodeRef>generalPickWebhook</flowNodeRef>
+                <flowNodeRef>gw_general_pick_route</flowNodeRef>
+                <!-- NEW: ReturnedForModification / ReturnedAfterModification -->
+                <flowNodeRef>employeeReturnedForModificationWebhook</flowNodeRef>
+                <flowNodeRef>employeeReturnedAfterModificationWebhook</flowNodeRef>
+                <flowNodeRef>managerReturnedForModificationWebhook</flowNodeRef>
+                <flowNodeRef>managerReturnedAfterModificationWebhook</flowNodeRef>
+                <flowNodeRef>generalReturnedForModificationWebhook</flowNodeRef>
+                <flowNodeRef>generalReturnedAfterModificationWebhook</flowNodeRef>
+                <!-- notify after CitizenUpdated -->
+                <flowNodeRef>citizenUpdatedNotifyWebhook</flowNodeRef>
+                <!-- set return assignee after CitizenUpdated -->
+                <flowNodeRef>setReturnAssignee</flowNodeRef>
+                <!-- NEW: RequiredPaymentOnCreate flow -->
+                <flowNodeRef>gw_required_payment_on_create</flowNodeRef>
+                <flowNodeRef>waitingPaymentOnCreateService</flowNodeRef>
+                <flowNodeRef>waitingPaymentService</flowNodeRef>
+                <flowNodeRef>paymentReceivedWebhook</flowNodeRef>
+                <flowNodeRef>endRejected</flowNodeRef>
+                <flowNodeRef>endPaid</flowNodeRef>
+            </lane>
+        </laneSet>
+        <!-- ========================================================= -->
+        <!-- START                                                     -->
+        <!-- ========================================================= -->
+        <startEvent id="startRequest" name="Request Submitted" />
+        <!-- NEW: decide if payment is required on create -->
+        <exclusiveGateway id="gw_required_payment_on_create" name="Required Payment On Create?" />
+        <sequenceFlow
+            id="flow_start_to_gw_required_payment_on_create"
+            sourceRef="startRequest"
+            targetRef="gw_required_payment_on_create"
+        />
+        <!-- If RequiredPaymentOnCreate == true => callback PendingInvoicePayment then wait for payment -->
+        <sequenceFlow
+            id="flow_start_requires_payment_on_create"
+            sourceRef="gw_required_payment_on_create"
+            targetRef="waitingPaymentOnCreateService"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${requiredPaymentOnCreate == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- If RequiredPaymentOnCreate == false => normal workflow -->
+        <sequenceFlow
+            id="flow_start_no_payment_on_create"
+            sourceRef="gw_required_payment_on_create"
+            targetRef="employeeReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${requiredPaymentOnCreate != true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- NEW: callback on create when RequiredPaymentOnCreate == true -->
+        <serviceTask id="waitingPaymentOnCreateService" name="WAITING_FOR_PAYMENT_ON_CREATE" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "PendingInvoicePayment",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow
+            id="flow_payment_on_create_to_event"
+            sourceRef="waitingPaymentOnCreateService"
+            targetRef="paymentCompletedEvent"
+        />
+        <!-- ========================================================= -->
+        <!-- EMPLOYEE REVIEW                                           -->
+        <!-- ========================================================= -->
+        <userTask
+            id="employeeReviewTask"
+            name="License Employee Review"
+            flowable:assignee="${execution.hasVariable('returnAssignee') ? returnAssignee : null}"
+            flowable:candidateGroups="EmpLic,ManLic,GenManLic"
+        />
+        <exclusiveGateway id="gateway_employee_decision" name="Employee Decision" />
+        <sequenceFlow id="flow_employee_to_gw" sourceRef="employeeReviewTask" targetRef="gateway_employee_decision" />
+        <!-- ========================================================= -->
+        <!-- EMPLOYEE: ReturnedForModification (Pick + flag)            -->
+        <!-- ========================================================= -->
+        <serviceTask
+            id="employeeReturnedForModificationWebhook"
+            name="EMP_RETURNED_FOR_MODIFICATION"
+            flowable:type="http"
+        >
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "ReturnedForModification",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <!-- ========================================================= -->
+        <!-- PICK NOTIFY + ROUTING (From Employee Review)               -->
+        <!-- ========================================================= -->
+        <serviceTask id="employeePickWebhook" name="EMPLOYEE_PICKED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "${ lastAssigneeRole == 'GenManLic'
+      ? 'AwaitingGeneralManagerDecision'
+      : (lastAssigneeRole == 'ManLic'
+          ? 'AwaitingLicensingManagerDecision'
+          : 'AwaitingLicenseEmployeeDecision')
+    }",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <exclusiveGateway id="gw_employee_pick_route" name="Pick Route (From Employee Review)" />
+        <!-- UPDATED: Pick flows (flag-aware) -->
+        <sequenceFlow
+            id="flow_employee_pick_returnedForModification"
+            sourceRef="gateway_employee_decision"
+            targetRef="employeeReturnedForModificationWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick' && returnedForModification == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- NEW: Pick + returnedAfterModification => ReturnedAfterModification status -->
+        <sequenceFlow
+            id="flow_employee_pick_returnedAfterModification"
+            sourceRef="gateway_employee_decision"
+            targetRef="employeeReturnedAfterModificationWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick' && returnedAfterModification == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- UPDATED: normal Pick only if NOT returnedAfterModification -->
+        <sequenceFlow id="flow_employee_pick" sourceRef="gateway_employee_decision" targetRef="employeePickWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick'
+                  && (returnedForModification == null || returnedForModification == false)
+                  && (returnedAfterModification == null || returnedAfterModification == false)}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_employee_rfm_to_route"
+            sourceRef="employeeReturnedForModificationWebhook"
+            targetRef="gw_employee_pick_route"
+        />
+        <sequenceFlow
+            id="flow_employee_pick_to_route"
+            sourceRef="employeePickWebhook"
+            targetRef="gw_employee_pick_route"
+        />
+        <!-- NEW: ReturnedAfterModification (Pick) -> go to pick route gateway -->
+        <sequenceFlow
+            id="flow_employee_ram_pick_to_route"
+            sourceRef="employeeReturnedAfterModificationWebhook"
+            targetRef="gw_employee_pick_route"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick'}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- Pick + role routing -->
+        <sequenceFlow
+            id="flow_emp_pick_role_gen_to_gm"
+            sourceRef="gw_employee_pick_route"
+            targetRef="generalManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'GenManLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_emp_pick_role_man_to_lm"
+            sourceRef="gw_employee_pick_route"
+            targetRef="licenseManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'ManLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_emp_pick_role_emp_to_emp"
+            sourceRef="gw_employee_pick_route"
+            targetRef="employeeReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'EmpLic' || lastAssigneeRole == null || lastAssigneeRole == ''} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- ========================================================= -->
+        <!-- EMPLOYEE: ReturnedAfterModification (Approve + flag)       -->
+        <!-- ========================================================= -->
+        <serviceTask
+            id="employeeReturnedAfterModificationWebhook"
+            name="EMP_RETURNED_AFTER_MODIFICATION"
+            flowable:type="http"
+        >
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "ReturnedAfterModification",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <!-- ========================================================= -->
+        <!-- EMPLOYEE APPROVE → WEBHOOK                                 -->
+        <!-- ========================================================= -->
+        <serviceTask id="employeeApproveWebhook" name="EMPLOYEE_APPROVED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "AwaitingLicensingManagerDecision",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <!-- UPDATED: Approve flows (flag-aware) -->
+        <sequenceFlow
+            id="flow_employee_approve_returnedAfterModification"
+            sourceRef="gateway_employee_decision"
+            targetRef="employeeReturnedAfterModificationWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Approve' && returnedAfterModification == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_employee_approve"
+            sourceRef="gateway_employee_decision"
+            targetRef="employeeApproveWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Approve' && (returnedAfterModification == null || returnedAfterModification == false)}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- UPDATED: chain only for Approve (so Pick doesn't go to employeeApproveWebhook) -->
+        <sequenceFlow
+            id="flow_employee_ram_to_employeeApprove"
+            sourceRef="employeeReturnedAfterModificationWebhook"
+            targetRef="employeeApproveWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Approve'}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- If isFinal == true OR role == GenManLic → go directly to final step (GM approve webhook) -->
+        <sequenceFlow
+            id="flow_employee_approve_to_final"
+            sourceRef="employeeApproveWebhook"
+            targetRef="generalApproveWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${isFinal == true or lastAssigneeRole == 'GenManLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- If role == EmpLic AND isFinal == false → go to License Manager Review -->
+        <sequenceFlow
+            id="flow_employee_approve_to_manager"
+            sourceRef="employeeApproveWebhook"
+            targetRef="licenseManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${isFinal == false and lastAssigneeRole == 'EmpLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- If role == ManLic AND isFinal == false → go directly to General Manager Review -->
+        <sequenceFlow
+            id="flow_employee_approve_to_general_from_employee"
+            sourceRef="employeeApproveWebhook"
+            targetRef="generalManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${isFinal == false and lastAssigneeRole == 'ManLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- ========================================================= -->
+        <!-- EMPLOYEE REJECT → WEBHOOK → END                           -->
+        <!-- ========================================================= -->
+        <serviceTask id="employeeRejectWebhook" name="EMPLOYEE_REJECTED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "RequestRejected",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow id="flow_employee_reject" sourceRef="gateway_employee_decision" targetRef="employeeRejectWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${decision == 'Reject'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <endEvent id="endRejected" name="Rejected" />
+        <sequenceFlow id="flow_employee_reject_end" sourceRef="employeeRejectWebhook" targetRef="endRejected" />
+        <!-- ========================================================= -->
+        <!-- EMPLOYEE RETURN TO CITIZEN → WEBHOOK → CITIZEN            -->
+        <!-- ========================================================= -->
+        <serviceTask id="employeeReturnWebhook" name="EMPLOYEE_RETURNED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "PendingCompletionOfRequirements",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow id="flow_employee_return" sourceRef="gateway_employee_decision" targetRef="employeeReturnWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${decision == 'ReturnToApplicant'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_employee_return_to_waitmsg"
+            sourceRef="employeeReturnWebhook"
+            targetRef="citizenUpdateWait"
+        />
+        <!-- EMPLOYEE INTERNAL / PICK ROUTING (existing) -->
+        <sequenceFlow
+            id="flow_employee_forward_lm"
+            sourceRef="gateway_employee_decision"
+            targetRef="licenseManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${forcedReviewLevel == 'LicenseManager'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_employee_forward_gm"
+            sourceRef="gateway_employee_decision"
+            targetRef="generalManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${forcedReviewLevel == 'GeneralManager'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_employee_forward_emp_self"
+            sourceRef="gateway_employee_decision"
+            targetRef="employeeReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${forcedReviewLevel == 'LicenseEmployee'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- ========================================================= -->
+        <!-- CITIZEN UPDATE & RETURN TO LAST ROLE TASK                  -->
+        <!-- ========================================================= -->
+        <intermediateCatchEvent id="citizenUpdateWait" name="Citizen Updated">
+            <messageEventDefinition messageRef="CitizenUpdated" />
+        </intermediateCatchEvent>
+        <scriptTask id="setReturnAssignee" name="Set Return Assignee" scriptFormat="groovy">
+            <script>
+                <![CDATA[
+                execution.setVariable("returnAssignee", execution.getVariable("lastAssigneeUserId"));
+            ]]>
+            </script>
+        </scriptTask>
+        <serviceTask id="citizenUpdatedNotifyWebhook" name="CITIZEN_UPDATED_NOTIFY" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "${ lastAssigneeRole == 'GenManLic'
+      ? 'AwaitingGeneralManagerDecision'
+      : (lastAssigneeRole == 'ManLic'
+          ? 'AwaitingLicensingManagerDecision'
+          : 'AwaitingLicenseEmployeeDecision')
+    }",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <exclusiveGateway id="gateway_return_to_last_role" name="Return Based On Last Role" />
+        <sequenceFlow id="flow_update_to_setAssignee" sourceRef="citizenUpdateWait" targetRef="setReturnAssignee" />
+        <sequenceFlow
+            id="flow_setAssignee_to_notify"
+            sourceRef="setReturnAssignee"
+            targetRef="citizenUpdatedNotifyWebhook"
+        />
+        <sequenceFlow
+            id="flow_notify_to_role_gw"
+            sourceRef="citizenUpdatedNotifyWebhook"
+            targetRef="gateway_return_to_last_role"
+        />
+        <sequenceFlow
+            id="flow_return_to_employee"
+            sourceRef="gateway_return_to_last_role"
+            targetRef="employeeReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'EmpLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_return_to_manager"
+            sourceRef="gateway_return_to_last_role"
+            targetRef="licenseManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'ManLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_return_to_general_manager"
+            sourceRef="gateway_return_to_last_role"
+            targetRef="generalManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'GenManLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_return_fallback" sourceRef="gateway_return_to_last_role" targetRef="employeeReviewTask">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == null || lastAssigneeRole == ''} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- ========================================================= -->
+        <!-- LICENSE MANAGER REVIEW                                    -->
+        <!-- ========================================================= -->
+        <userTask
+            id="licenseManagerReviewTask"
+            name="License Manger Review"
+            flowable:assignee="${execution.hasVariable('returnAssignee') ? returnAssignee : null}"
+            flowable:candidateGroups="ManLic,GenManLic"
+        />
+        <exclusiveGateway id="gateway_manager_decision" name="Manager Decision" />
+        <sequenceFlow
+            id="flow_manager_to_gw"
+            sourceRef="licenseManagerReviewTask"
+            targetRef="gateway_manager_decision"
+        />
+        <!-- MANAGER: ReturnedForModification (Pick + flag) -->
+        <serviceTask
+            id="managerReturnedForModificationWebhook"
+            name="MAN_RETURNED_FOR_MODIFICATION"
+            flowable:type="http"
+        >
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "ReturnedForModification",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <!-- MANAGER PICK NOTIFY -->
+        <serviceTask id="managerPickWebhook" name="MANAGER_PICKED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "${ lastAssigneeRole == 'GenManLic'
+      ? 'AwaitingGeneralManagerDecision'
+      : (lastAssigneeRole == 'ManLic'
+          ? 'AwaitingLicensingManagerDecision'
+          : 'AwaitingLicenseEmployeeDecision')
+    }",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <exclusiveGateway id="gw_manager_pick_route" name="Pick Route (From Manager Review)" />
+        <sequenceFlow
+            id="flow_manager_pick_returnedForModification"
+            sourceRef="gateway_manager_decision"
+            targetRef="managerReturnedForModificationWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick' && returnedForModification == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- NEW: Pick + returnedAfterModification => ReturnedAfterModification status -->
+        <sequenceFlow
+            id="flow_manager_pick_returnedAfterModification"
+            sourceRef="gateway_manager_decision"
+            targetRef="managerReturnedAfterModificationWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick' && returnedAfterModification == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- UPDATED: normal Pick only if NOT returnedAfterModification -->
+        <sequenceFlow id="flow_manager_pick" sourceRef="gateway_manager_decision" targetRef="managerPickWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick'
+                  && (returnedForModification == null || returnedForModification == false)
+                  && (returnedAfterModification == null || returnedAfterModification == false)}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_manager_rfm_to_route"
+            sourceRef="managerReturnedForModificationWebhook"
+            targetRef="gw_manager_pick_route"
+        />
+        <sequenceFlow
+            id="flow_manager_pick_to_route"
+            sourceRef="managerPickWebhook"
+            targetRef="gw_manager_pick_route"
+        />
+        <!-- NEW: ReturnedAfterModification (Pick) -> go to pick route gateway -->
+        <sequenceFlow
+            id="flow_manager_ram_pick_to_route"
+            sourceRef="managerReturnedAfterModificationWebhook"
+            targetRef="gw_manager_pick_route"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick'}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_mgr_pick_role_gen_to_gm"
+            sourceRef="gw_manager_pick_route"
+            targetRef="generalManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'GenManLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_mgr_pick_role_emp_to_emp"
+            sourceRef="gw_manager_pick_route"
+            targetRef="employeeReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'EmpLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_mgr_pick_role_man_to_lm"
+            sourceRef="gw_manager_pick_route"
+            targetRef="licenseManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'ManLic' || lastAssigneeRole == null || lastAssigneeRole == ''} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- MANAGER: ReturnedAfterModification (Approve + flag) -->
+        <serviceTask
+            id="managerReturnedAfterModificationWebhook"
+            name="MAN_RETURNED_AFTER_MODIFICATION"
+            flowable:type="http"
+        >
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "ReturnedAfterModification",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <!-- MANAGER APPROVE -->
+        <serviceTask id="managerApproveWebhook" name="MANAGER_APPROVED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "AwaitingGeneralManagerDecision",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow
+            id="flow_manager_approve_returnedAfterModification"
+            sourceRef="gateway_manager_decision"
+            targetRef="managerReturnedAfterModificationWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Approve' && returnedAfterModification == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_manager_approve" sourceRef="gateway_manager_decision" targetRef="managerApproveWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Approve' && (returnedAfterModification == null || returnedAfterModification == false)}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- UPDATED: chain only for Approve -->
+        <sequenceFlow
+            id="flow_manager_ram_to_managerApprove"
+            sourceRef="managerReturnedAfterModificationWebhook"
+            targetRef="managerApproveWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Approve'}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_manager_approve_to_final"
+            sourceRef="managerApproveWebhook"
+            targetRef="generalApproveWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${isFinal == true} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_manager_approve_to_general"
+            sourceRef="managerApproveWebhook"
+            targetRef="generalManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${isFinal == false} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- MANAGER REJECT -->
+        <serviceTask id="managerRejectWebhook" name="MANAGER_REJECTED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "RequestRejected",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow id="flow_manager_reject" sourceRef="gateway_manager_decision" targetRef="managerRejectWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${decision == 'Reject'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_manager_reject_end" sourceRef="managerRejectWebhook" targetRef="endRejected" />
+        <!-- MANAGER RETURN -->
+        <serviceTask id="managerReturnWebhook" name="MANAGER_RETURNED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "PendingCompletionOfRequirements",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow id="flow_manager_return" sourceRef="gateway_manager_decision" targetRef="managerReturnWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${decision == 'ReturnToApplicant'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_manager_return_waitmsg" sourceRef="managerReturnWebhook" targetRef="citizenUpdateWait" />
+        <!-- MANAGER INTERNAL -->
+        <sequenceFlow
+            id="flow_manager_forward_gm"
+            sourceRef="gateway_manager_decision"
+            targetRef="generalManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${forcedReviewLevel == 'GeneralManager'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_manager_forward_emp" sourceRef="gateway_manager_decision" targetRef="employeeReviewTask">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${forcedReviewLevel == 'LicenseEmployee'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_manager_forward_lm_self"
+            sourceRef="gateway_manager_decision"
+            targetRef="licenseManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${forcedReviewLevel == 'LicenseManager'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- ========================================================= -->
+        <!-- GENERAL MANAGER REVIEW                                    -->
+        <!-- ========================================================= -->
+        <userTask
+            id="generalManagerReviewTask"
+            name="General Manager Review"
+            flowable:assignee="${execution.hasVariable('returnAssignee') ? returnAssignee : null}"
+            flowable:candidateGroups="GenManLic"
+        />
+        <exclusiveGateway id="gateway_general_decision" name="General Manager Decision" />
+        <sequenceFlow
+            id="flow_general_to_gw"
+            sourceRef="generalManagerReviewTask"
+            targetRef="gateway_general_decision"
+        />
+        <!-- GENERAL: ReturnedForModification (Pick + flag) -->
+        <serviceTask
+            id="generalReturnedForModificationWebhook"
+            name="GM_RETURNED_FOR_MODIFICATION"
+            flowable:type="http"
+        >
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "${lastAssigneeRole == 'ManLic' ? 'ReturnedForModificationToManager' : 'ReturnedForModification'}",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <!-- GENERAL PICK NOTIFY -->
+        <serviceTask id="generalPickWebhook" name="GENERAL_PICKED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "${ lastAssigneeRole == 'GenManLic'
+      ? 'AwaitingGeneralManagerDecision'
+      : (lastAssigneeRole == 'ManLic'
+          ? 'AwaitingLicensingManagerDecision'
+          : 'AwaitingLicenseEmployeeDecision')
+    }",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <exclusiveGateway id="gw_general_pick_route" name="Pick Route (From GM Review)" />
+        <sequenceFlow
+            id="flow_general_pick_returnedForModification"
+            sourceRef="gateway_general_decision"
+            targetRef="generalReturnedForModificationWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick' && returnedForModification == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- NEW: Pick + returnedAfterModification => ReturnedAfterModification status -->
+        <sequenceFlow
+            id="flow_general_pick_returnedAfterModification"
+            sourceRef="gateway_general_decision"
+            targetRef="generalReturnedAfterModificationWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick' && returnedAfterModification == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- UPDATED: normal Pick only if NOT returnedAfterModification -->
+        <sequenceFlow id="flow_general_pick" sourceRef="gateway_general_decision" targetRef="generalPickWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick'
+                  && (returnedForModification == null || returnedForModification == false)
+                  && (returnedAfterModification == null || returnedAfterModification == false)}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_general_rfm_to_route"
+            sourceRef="generalReturnedForModificationWebhook"
+            targetRef="gw_general_pick_route"
+        />
+        <sequenceFlow
+            id="flow_general_pick_to_route"
+            sourceRef="generalPickWebhook"
+            targetRef="gw_general_pick_route"
+        />
+        <!-- NEW: ReturnedAfterModification (Pick) -> go to pick route gateway -->
+        <sequenceFlow
+            id="flow_general_ram_pick_to_route"
+            sourceRef="generalReturnedAfterModificationWebhook"
+            targetRef="gw_general_pick_route"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Pick'}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_gm_pick_role_man_to_lm"
+            sourceRef="gw_general_pick_route"
+            targetRef="licenseManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'ManLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_gm_pick_role_emp_to_emp"
+            sourceRef="gw_general_pick_route"
+            targetRef="employeeReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'EmpLic'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_gm_pick_role_gen_to_gm"
+            sourceRef="gw_general_pick_route"
+            targetRef="generalManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${lastAssigneeRole == 'GenManLic' || lastAssigneeRole == null || lastAssigneeRole == ''} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- GENERAL: ReturnedAfterModification (Approve + flag) -->
+        <serviceTask
+            id="generalReturnedAfterModificationWebhook"
+            name="GM_RETURNED_AFTER_MODIFICATION"
+            flowable:type="http"
+        >
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "ReturnedAfterModification",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <!-- GENERAL APPROVE -->
+        <serviceTask id="generalApproveWebhook" name="GENERAL_APPROVED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "${isGovernment ? 'LicenseIssued' : 'PendingInvoicePayment'}",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow
+            id="flow_general_approve_returnedAfterModification"
+            sourceRef="gateway_general_decision"
+            targetRef="generalReturnedAfterModificationWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Approve' && returnedAfterModification == true}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_general_approve" sourceRef="gateway_general_decision" targetRef="generalApproveWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Approve' && (returnedAfterModification == null || returnedAfterModification == false)}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- UPDATED: chain only for Approve -->
+        <sequenceFlow
+            id="flow_general_ram_to_generalApprove"
+            sourceRef="generalReturnedAfterModificationWebhook"
+            targetRef="generalApproveWebhook"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[
+                ${decision == 'Approve'}
+            ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_general_approve_government_end" sourceRef="generalApproveWebhook" targetRef="endPaid">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${isGovernment == true} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_general_approve_non_government"
+            sourceRef="generalApproveWebhook"
+            targetRef="waitingPaymentService"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${isGovernment == false} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- GENERAL REJECT -->
+        <serviceTask id="generalRejectWebhook" name="GENERAL_REJECTED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "RequestRejected",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow id="flow_general_reject" sourceRef="gateway_general_decision" targetRef="generalRejectWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${decision == 'Reject'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_general_reject_end" sourceRef="generalRejectWebhook" targetRef="endRejected" />
+        <!-- GENERAL RETURN -->
+        <serviceTask id="generalReturnWebhook" name="GENERAL_RETURNED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "PendingCompletionOfRequirements",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow id="flow_general_return" sourceRef="gateway_general_decision" targetRef="generalReturnWebhook">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${decision == 'ReturnToApplicant'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flow_general_return_waitmsg" sourceRef="generalReturnWebhook" targetRef="citizenUpdateWait" />
+        <!-- GENERAL INTERNAL -->
+        <sequenceFlow id="flow_general_forward_emp" sourceRef="gateway_general_decision" targetRef="employeeReviewTask">
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${forcedReviewLevel == 'LicenseEmployee'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_general_forward_lm"
+            sourceRef="gateway_general_decision"
+            targetRef="licenseManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${forcedReviewLevel == 'LicenseManager'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow
+            id="flow_general_forward_gm_self"
+            sourceRef="gateway_general_decision"
+            targetRef="generalManagerReviewTask"
+        >
+            <conditionExpression xsi:type="tFormalExpression">
+                <![CDATA[ ${forcedReviewLevel == 'GeneralManager'} ]]>
+            </conditionExpression>
+        </sequenceFlow>
+        <!-- ========================================================= -->
+        <!-- WAITING FOR PAYMENT & PAYMENT COMPLETED                   -->
+        <!-- ========================================================= -->
+        <serviceTask id="waitingPaymentService" name="WAITING_FOR_PAYMENT" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "PendingInvoicePayment",
+  "decision": "${decision}",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow
+            id="flow_waiting_payment_to_event"
+            sourceRef="waitingPaymentService"
+            targetRef="paymentCompletedEvent"
+        />
+        <intermediateCatchEvent id="paymentCompletedEvent" name="Payment Completed">
+            <messageEventDefinition messageRef="PaymentCompleted" />
+        </intermediateCatchEvent>
+        <serviceTask id="paymentReceivedWebhook" name="PAYMENT_COMPLETED" flowable:type="http">
+            <extensionElements>
+                <flowable:field name="requestMethod">
+                    <flowable:string>POST</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestUrl">
+                    <flowable:string>http://192.168.227.23:80/api/flowable/modification/callback</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestHeaders">
+                    <flowable:string>Content-Type: application/json</flowable:string>
+                </flowable:field>
+                <flowable:field name="requestBody">
+                    <flowable:expression>
+                        <![CDATA[
+{
+  "status": "LicenseIssued",
+  "applicantUserId": "${applicantUserId}",
+  "linkedAccountId": ${linkedAccountId},
+  "applicantUserProfileId": ${applicantUserProfileId},
+  "applicationInboxId": ${applicationInboxId},
+  "requestNumber": "${requestNumber}",
+  "isGovernment": ${isGovernment != null ? isGovernment : false},
+  "lastAssigneeUserId": "${lastAssigneeUserId}",
+  "lastAssigneeRole": "${lastAssigneeRole}",
+  "currentAssigneeUserId": "${currentAssigneeUserId}",
+  "currentAssigneeRole": "${currentAssigneeRole}",
+  "processInstanceId": "${execution.processInstanceId}",
+  "serviceType": "${serviceType}",
+  "externalMessage": "${externalMessage}",
+  "internalMessage" : "${internalMessage}",
+  "requireLog": ${requireLog},
+  "returnedForModification": ${returnedForModification},
+  "returnedAfterModification": ${returnedAfterModification},
+  "isEventHeldOnSeparateDays" : ${isEventHeldOnSeparateDays},
+  "isDateChanged" : ${isDateChanged},
+  "isPlaceChanged" : ${isPlaceChanged}
+}
+                    ]]>
+                    </flowable:expression>
+                </flowable:field>
+            </extensionElements>
+        </serviceTask>
+        <sequenceFlow
+            id="flow_payment_event_to_service"
+            sourceRef="paymentCompletedEvent"
+            targetRef="paymentReceivedWebhook"
+        />
+        <endEvent id="endPaid" name="Paid" />
+        <sequenceFlow id="flow_payment_to_end" sourceRef="paymentReceivedWebhook" targetRef="endPaid" />
+    </process>
+</definitions>

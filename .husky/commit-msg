@@ -1,0 +1,30 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+# dev is squash-merged, so the PR title becomes the permanent history (pr-hygiene.yml
+# enforces Conventional Commits there). This hook only rejects messages that tell a
+# reviewer nothing while they read through your branch.
+# Emergency escape hatch: git commit --no-verify
+
+msg=$(head -1 "$1")
+
+# Git's own generated messages are none of our business.
+case "$msg" in
+  Merge*|Revert*|fixup!*|squash!*|"") exit 0 ;;
+esac
+
+if printf '%s' "$msg" | grep -Eiq '^(merge|merging|fix|fixes|fixed|fixing|fixing bugs|fix bugs|bug|bugs|update|updates|updating|changes|wip|test|testing|temp|tmp|seeding|asdf|SS-[0-9]+)[.!]?$'; then
+  echo "commit-msg: \"$msg\" does not say what changed."
+  echo
+  echo "  Write the effect, not the activity:"
+  echo "    fix conference fee calculation for free events (SS-3581)"
+  echo "    seed establishment ownership through HasData (SS-3552)"
+  exit 1
+fi
+
+if [ "${#msg}" -lt 12 ]; then
+  echo "commit-msg: \"$msg\" is too short (needs at least 12 characters)."
+  exit 1
+fi
+
+exit 0
