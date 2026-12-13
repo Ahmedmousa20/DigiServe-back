@@ -44,7 +44,7 @@ Copy an existing job (e.g. `CronJobs/Accounts/LinkedAccountApproved/LinkedAccoun
 
 ## D. New external integration
 
-Follow `eservice.integration/SMS/` or `Nafath/`: config class (bound section named after the class via `nameof`), service interface + impl, named `HttpClient` in `Integration.cs` (`RegisterIntegration`), config section added to `appsettings.Development.json` **and** Staging/Production. Prefer options binding with validate-on-start (note: some existing configs are also registered as plain singletons — that pattern doesn't populate from config; don't copy it).
+Follow `eservice.integration/SMS/` or `Nafath/`: config class (bound section named after the class via `nameof`), service interface + impl, named `HttpClient` in `Integration.cs` (`RegisterIntegration`), config section added to `appsettings.Development.json` **and** Staging. Prefer options binding with validate-on-start (note: some existing configs are also registered as plain singletons — that pattern doesn't populate from config; don't copy it).
 
 ## Conventions recap
 

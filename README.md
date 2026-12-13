@@ -62,8 +62,6 @@ GitHub Actions publishes the API and uploads it over FTP to IIS:
 - push to `testing` deploys to the testing server
 - push to `staging` deploys to the staging server
 
-For manual deployment, see [scripts/backend/deploy.md](scripts/backend/deploy.md).
-
 ## Contributing
 
 Branch off `dev` with `feat/SS-XXXX-...` or `fix/SS-XXXX-...` and open the PR against `dev`.

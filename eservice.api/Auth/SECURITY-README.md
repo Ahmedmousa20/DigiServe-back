@@ -238,7 +238,7 @@ Internal User (AD)                  External User
 - [ ] Use **UserRoles** constants everywhere (no magic strings).
 - [ ] Log/audit: who bootstrapped, roles granted, token lifetime.
 - [ ] Consider short access tokens + refresh pattern.
-- [ ] Limit/secure `/me` and `/claims` in production.
+- [ ] Limit/secure `/me` and `/claims` outside development.
 
 ---
 

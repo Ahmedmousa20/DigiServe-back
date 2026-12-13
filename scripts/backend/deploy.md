@@ -44,8 +44,6 @@ scripts\backend\deploy.cmd -HealthUrl https://dev3pillars.org:8001/swagger/index
 :: Wait longer for IIS to release the DLLs
 scripts\backend\deploy.cmd -OfflineWaitSeconds 30
 
-:: Use another config file (e.g. a second environment)
-scripts\backend\deploy.cmd -Config scripts\backend\deploy.production.psd1
 ```
 
 To pass credentials without the prompt (PowerShell only):

@@ -88,7 +88,7 @@ Do not start until all three conditions above hold.
 
 ### 1. Confirm every environment is current
 
-Against **each** database (local, dev, staging, production):
+Against **each** database (local, dev, staging):
 
 ```sql
 SELECT TOP 5 MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId DESC;

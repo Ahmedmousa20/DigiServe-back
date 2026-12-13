@@ -1,6 +1,6 @@
 # External Integrations
 
-All in `eservice.integration` (DI: `Integration.cs` → `RegisterIntegration()`, named HttpClients from the `IntegrationHttpClient` enum) unless noted. Config lives in `eservice.api/appsettings.{Environment}.json`; **Development has the fullest set — Staging/Production omit several sections**, so check the target environment's file before relying on a section.
+All in `eservice.integration` (DI: `Integration.cs` → `RegisterIntegration()`, named HttpClients from the `IntegrationHttpClient` enum) unless noted. Config lives in `eservice.api/appsettings.{Environment}.json`; **Development has the fullest set — Staging omits several sections**, so check the target environment's file before relying on a section.
 
 | Integration | Purpose | Entry point | Config section |
 |---|---|---|---|
@@ -10,7 +10,7 @@ All in `eservice.integration` (DI: `Integration.cs` → `RegisterIntegration()`,
 | **Ministry of Commerce** | Commercial-registration (CR) lookup: basic info, status, activities; distinct error codes for no-data / invalid / inactive CR | `SaudiMinistryCommerce/ISaudiMinistryCommerceService.FetchOrganizationInformationAsync` | `SaudiMinistryCommerceConfiguration` (`YeFI-Message-Id` header) |
 | **Ministry of Tourism** | Tourist-accommodation licence lookup; error codes for invalid registry / expired licence | `SaudiMinistryTourism/ISaudiMinistryTourismService.FetchOrganizationInformationAsync` | `SaudiMinistryTourismConfiguration` (`YeFI-Message-Id` header) |
 | **Flowable BPM** | Workflow engine — see [request-lifecycle.md](request-lifecycle.md) | `eservice.flowable` — `IWorkflowService` / `IFlowableClient` (Basic auth) | `FlowableConfiguration` |
-| **Email** | MailKit SMTP; implementation switched by environment (Staging vs Production service) | `eservice.application/Common/Email/IEmailService` | `Email` |
+| **Email** | MailKit SMTP via `StagingEmailService` | `eservice.application/Common/Email/IEmailService` | `Email` |
 
 ## Auth-related config
 

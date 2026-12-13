@@ -14,7 +14,7 @@
 .EXAMPLE
   .\scripts\deploy\backend\deploy.ps1
   .\scripts\deploy\backend\deploy.ps1 -BuildOnly
-  .\scripts\deploy\backend\deploy.ps1 -Config .\scripts\deploy\backend\deploy.production.psd1
+  .\scripts\deploy\backend\deploy.ps1 -Config .\scripts\deploy\backend\deploy.staging.psd1
   .\scripts\deploy\backend\deploy.ps1 -Server 192.168.0.90 -SkipHealthCheck
 #>
 [CmdletBinding()]

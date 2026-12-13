@@ -93,7 +93,7 @@ Funnel number allocation through one in-memory lock or a single background worke
 
 - Pros: simple.
 - Cons: only works with one API instance. It breaks as soon as the API is scaled out or restarted, so it does not solve
-  the problem in production. Not recommended.
+  the problem once deployed. Not recommended.
 
 ## Comparison
 

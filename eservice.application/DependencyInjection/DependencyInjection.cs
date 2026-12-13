@@ -144,21 +144,7 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IexternalAuthService, ExternalAuthService>();
 
-        services.AddScoped<IEmailService>(sp =>
-        {
-            var environment = sp.GetRequiredService<IHostEnvironment>();
-            // The 3pillars testing server (IIS site eserv_backend) runs as "Testing". Without it here every
-            // handler that sends notifications fails to resolve, so its Quartz jobs die without a trace.
-            if (environment.IsDevelopment() || environment.IsStaging() || environment.IsEnvironment("Testing"))
-                return ActivatorUtilities.CreateInstance<StagingEmailService>(sp);
-
-            if (environment.IsProduction())
-                return ActivatorUtilities.CreateInstance<ProductionEmailService>(sp);
-
-            throw new InvalidOperationException(
-                $"Email service is not configured for environment '{environment.EnvironmentName}'."
-            );
-        });
+        services.AddScoped<IEmailService, StagingEmailService>();
         services.AddScoped<ISMSService, SMSService>();
 
         services.AddScoped<INationalityService, NationalityService>();

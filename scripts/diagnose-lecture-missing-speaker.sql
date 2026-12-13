@@ -1,4 +1,4 @@
--- Read-only production diagnostics. No data repair is performed.
+-- Read-only diagnostics. No data repair is performed.
 -- Check that the reported application number resolves to the logged request.
 DECLARE @ApplicationNumber nvarchar(50) = N'ML2026-70212';
 DECLARE @LoggedRequestNumber nvarchar(100) = N'LECT-77ac43def273411ca85a4ef132549d8b';

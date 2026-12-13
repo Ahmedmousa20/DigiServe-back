@@ -50,7 +50,7 @@ Dependency direction: `api → application → {infrastructure, flowable, integr
 - **Request flow**: Controller (mostly `GenericController<TEntity,TModel,TFilter>` in `eservice.api/Controllers/GenericBase/`) → MediatR → handler → repository → `ApplicationDBContext`. ~83 controllers use `IMediator`; a legacy service-based `GenericBaseController` remains on ~7.
 - **DI is largely manual.** Two huge files you must edit when adding features:
   - `eservice.application/application.cs` (~2500 lines): registers each **closed** generic CQRS handler per entity (`#region` per entity) — MediatR can't auto-close them. Also MediatR/FluentValidation scanning, Quartz.
-  - `eservice.application/DependencyInjection/DependencyInjection.cs`: DbContext, SignalR SQL backplane, ~80 module repository registrations, env-switched `IEmailService`.
+  - `eservice.application/DependencyInjection/DependencyInjection.cs`: DbContext, SignalR SQL backplane, ~80 module repository registrations, `IEmailService` (`StagingEmailService`).
 - **Errors**: throw `eservice.core/Exceptions/*` (`NotFoundException`, `BusinessValidationException`, …) with string keys from `eservice.application/Error/ErrorMessages.cs`; `GlobalExeptionHandlingMiddleware` maps them to `ApiResponse<T>.Fail(key, defaultText)`. Success = `ApiResponse<T>.Success(data)`. Error keys are the API contract; frontend localizes.
 - **Validation**: FluentValidation validators sit next to their command/query. They run only through MVC auto-validation on controller-bound models — the MediatR `ValidationBehavior` (`eservice.api/Pipeline/`) is a **no-op** (body commented out).
 - **Mapping**: one giant `eservice.application/Mapping/MappingProfile.cs` (~2800 lines) — add new maps there.

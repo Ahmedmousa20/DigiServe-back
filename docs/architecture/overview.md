@@ -59,7 +59,7 @@ Middleware order — `Extensions/ApplicationBuilder/PipelineExtensions.cs:39-78`
 | Response wrappers | `eservice.core/Models/SharedModels/Response/` — `ApiResponse<T>`, `PaginatedResult<T>`, `PagedResult<T>` (two paging models exist; generic CQRS uses `PagedResult<T>`) |
 | Filtering/paging inputs | `eservice.core/FilterParamsModels/` — `BaseFilterParams` (abstract `Schema`), `PagingAndSortingParams` |
 | AutoMapper | `eservice.application/Mapping/MappingProfile.cs` (single ~2800-line profile) |
-| Email | `Common/Email/` — `IEmailService`, env-switched Staging vs Production impl |
+| Email | `Common/Email/` — `IEmailService` → `StagingEmailService` |
 | HTML→PDF licenses | DinkToPdf (`HtmlToPdf/`), native `libwkhtmltox` binaries checked into `eservice.api/` |
 | Ar/En templates | `eservice.application/Templates/` — notification/email/SMS templates and per-service license HTML in Ar/En pairs, chosen via `ITemplateFactory` |
 | Notifications | `Notifications/NotificationService.cs` → SignalR groups (`Internal`, per-profileId, `EmpLic`, `ManLic`) + `NotificationAudit` rows; SQL Server backplane |
@@ -71,4 +71,4 @@ Configured in `application.cs:131-146`: persistent SQL Server store, `quartz.QRT
 
 ## Environments
 
-`appsettings.{Development,Staging,Production}.json`. Development has the fullest config; Staging/Production omit several integration sections (Tahseel, ministry configs, Email). `ASPNETCORE_ENVIRONMENT` also switches the `IEmailService` implementation and Swagger availability.
+`appsettings.{Development,Staging}.json`. Development has the fullest config; Staging omits several integration sections (Tahseel, ministry configs, Email). `ASPNETCORE_ENVIRONMENT` also controls Swagger availability.

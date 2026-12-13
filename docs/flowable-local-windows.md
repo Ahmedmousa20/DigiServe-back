@@ -109,7 +109,7 @@ dotnet run --project eservice.api --launch-profile http -- --urls "http://localh
 
 Leave this terminal running too. The backend also needs access to its configured SCEGA SQL Server database; see the [backend README](../README.md).
 
-`--launch-profile http` selects Development. The final `-- --urls` overrides the profile's default port 5003 so that the API and workflow callbacks use port 5000 consistently. Avoid `--no-launch-profile` unless you explicitly set `ASPNETCORE_ENVIRONMENT=Development`; otherwise the backend can load Production settings.
+`--launch-profile http` selects Development. The final `-- --urls` overrides the profile's default port 5003 so that the API and workflow callbacks use port 5000 consistently. Avoid `--no-launch-profile` unless you explicitly set `ASPNETCORE_ENVIRONMENT=Development`; otherwise the backend can load the wrong environment settings.
 
 Open <http://localhost:5000/swagger> or <http://localhost:5000/api/healthcheck>. Configure the frontends to call this API address as well.
 

@@ -6,7 +6,7 @@ Primary reference docs (kept next to the BPMN files): `eservice.flowable/Documen
 - `ApplicantWorkflowREADME.md` — swimlanes, outcomes, routing, variables, assignment rules
 - `WebhookREADME.md` — every webhook Flowable POSTs back + payload shape
 - `ApplicantWorkflowScriptsREADME.md` — the `setReturnAssignee` Groovy script task
-- `{Development,Testing,Production}/*.bpmn20.xml` — 4 process definitions per env: `applicant-new-request`, `applicant-modification-request`, `applicant-cancellation-request`, `applicant-visa-request`
+- `{Development,Staging,Testing}/*.bpmn20.xml` — 4 process definitions per env: `applicant-new-request`, `applicant-modification-request`, `applicant-cancellation-request`, `applicant-visa-request`
 
 ## Outbound: API → Flowable
 

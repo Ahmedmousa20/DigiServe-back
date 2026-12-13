@@ -41,7 +41,7 @@ loop, the pull request is where things are actually enforced.
 Design goal: **spend as few runner minutes as possible per PR.** One Linux job, one
 checkout, and every expensive step is skipped when the PR cannot have affected it.
 
-`.github/workflows/ci.yml` on every PR into `dev` or `production` (and on demand via
+`.github/workflows/ci.yml` on every PR into `dev` (and on demand via
 *Run workflow*), as a single job `build, test & analyze` on `ubuntu-latest`:
 
 | Step | Runs when | What it does |
@@ -60,7 +60,7 @@ migrations. A new push cancels the previous run of the same branch.
 pushes: nothing it checks changes on a push), with no checkout, so it finishes in
 seconds. **All checks are case-insensitive.**
 
-- PR targets `dev` (or `production`, which is noted but allowed) — error otherwise
+- PR targets `dev` — error otherwise
 - Branch name matches `<type>/<description>`, where type is one of `feat`, `feature`,
   `fix`, `bugfix`, `hotfix`, `chore`, `refactor`, `docs`, `perf`, `test`, `ci`, `build`,
   `style`, `revert`, `edit` — error otherwise. `dev` and `release/*` are exempt.
@@ -179,8 +179,8 @@ rotating a live signing key invalidates every session.
 
 ### 4a. Committed credentials — rotate, then redact
 
-`appsettings.json`, `appsettings.Development.json`, `appsettings.Staging.json` and
-`appsettings.Production.json` are all tracked and all contain `Password` and `Key`
+`appsettings.json`, `appsettings.Development.json` and `appsettings.Staging.json`
+are all tracked and all contain `Password` and `Key`
 values. Everyone who has ever cloned the repo has them.
 
 Order of operations:
@@ -274,9 +274,9 @@ settings.
 
 ### Rulesets — Settings > Rules > Rulesets
 
-Target `dev` and `production`:
+Target `dev`:
 
-- Require a pull request before merging; **1 approval** on `dev`, **2** on `production`
+- Require a pull request before merging; **1 approval** on `dev`
 - Dismiss stale approvals when new commits are pushed
 - Require conversation resolution before merging
 - Require review from Code Owners
