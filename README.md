@@ -1,8 +1,8 @@
-# E-Service Back
+# DigiServe Back
 
 Backend API for SCEGA's event licensing e-services.
 
-Organizations that want to run a business event in Saudi Arabia, an exhibition for example, apply for a license through the external portal. SCEGA staff review the request in the internal portal, approve it, reject it, or send it back to the applicant for changes. Approved requests from non-government applicants get a SADAD invoice, and the license is issued once it's paid. After a license is issued, the applicant can request a modification or a cancellation, or ask for visa attestation for foreign participants.
+Organizations that want to run a business event, an exhibition for example, apply for a license through the external. staff review the request in the internal, approve it, reject it, or send it back to the applicant for changes. Approved requests from non-government applicants get a SADAD invoice, and the license is issued once it's paid. After a license is issued, the applicant can request a modification or a cancellation, or ask for visa attestation for foreign participants.
 
 Applicants sign in with Nafath. Licenses are generated as Arabic/English PDFs with a QR code for verification. Applicants and staff get notified at each step by SMS, email, and in-app notifications.
 
